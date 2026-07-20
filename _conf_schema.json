@@ -41,5 +41,29 @@
     "description": "启用风格注入",
     "hint": "是否自动将学习到的风格注入到机器人的回复中。开启后，机器人会根据当前会话的风格调整自己的回复方式。",
     "default": true
+  },
+  "enable_rerank": {
+    "type": "bool",
+    "description": "启用子代理精排",
+    "hint": "先召回少量候选，再由 LLM 选择最适合当前消息的表达和黑话。失败时自动回退。",
+    "default": true
+  },
+  "retrieval_candidate_limit": {
+    "type": "int",
+    "description": "检索候选数量",
+    "hint": "送入精排的最大候选数。",
+    "default": 20
+  },
+  "max_injected_items": {
+    "type": "int",
+    "description": "每次最多注入条数",
+    "hint": "表达方式和群聊黑话合计的最大注入条数。",
+    "default": 5
+  },
+  "max_injected_chars": {
+    "type": "int",
+    "description": "注入文本最大字符数",
+    "hint": "防止学习内容增长导致 system prompt 膨胀。",
+    "default": 1800
   }
 }

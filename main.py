@@ -29,6 +29,7 @@ class IearningStylePlugin(Star):
             self.data_manager, self.learning_manager, self.config
         )
         self.style_injector = StyleInjector(self.data_manager, self.config)
+        self.style_injector.set_context(context)
 
     async def initialize(self):
         self.scheduler.start()
@@ -55,11 +56,14 @@ class IearningStylePlugin(Star):
 
     @filter.on_llm_request()
     async def on_llm_request(self, event: AstrMessageEvent, req):
+        if self.style_injector.busy:
+            return
         session_id = event.unified_msg_origin
 
         original_prompt = req.system_prompt or ""
-        new_prompt = self.style_injector.inject_style_to_prompt(
-            session_id, original_prompt
+        message = event.get_message_str()
+        new_prompt = await self.style_injector.inject_style_to_prompt(
+            session_id, original_prompt, message
         )
         req.system_prompt = new_prompt
 

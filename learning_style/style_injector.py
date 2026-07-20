@@ -2,21 +2,26 @@ from typing import Any
 
 from astrbot.api import logger
 
-from .style_selector import StyleSelector
+from .smart_selector import SmartSelector
 
 
 class StyleInjector:
     """
-    三层表征注入：
-    - 通用：全部注入
-    - 情境：全部注入（LLM 自行判断场景匹配）
-    - 特定：全部注入（LLM 自行判断使用时机）
+    只注入与当前消息相关的少量表达方式和群聊黑话。
     """
 
     def __init__(self, data_manager, config: dict[str, Any]):
         self.data_manager = data_manager
         self.config = config
-        self.style_selector = StyleSelector()
+        self.smart_selector = None
+        self._busy = False
+
+    def set_context(self, context):
+        self.smart_selector = SmartSelector(self.data_manager, context, self.config)
+
+    @property
+    def busy(self) -> bool:
+        return self._busy
 
     def should_inject_style(self, session_id: str) -> bool:
         if not self.config.get("enable_style_injection", True):
@@ -27,54 +32,35 @@ class StyleInjector:
         specific = self.data_manager.get_specific_for_session(session_id)
         return bool(universal) or bool(contextual) or bool(specific)
 
-    def inject_style_to_prompt(
-        self, session_id: str, original_system_prompt: str
+    async def inject_style_to_prompt(
+        self, session_id: str, original_system_prompt: str, message: str = ""
     ) -> str:
         if not self.should_inject_style(session_id):
             return original_system_prompt
 
         try:
-            style_parts = []
-
-            # 1. 通用表征：全部注入
-            universal = self.data_manager.get_universal_for_session(session_id)
-            if universal:
-                contents = [t["content"] for t in universal]
-                style_parts.append(
-                    self.style_selector.build_style_text("通用风格", contents)
-                )
-
-            # 2. 情境表征：全部注入
-            contextual = self.data_manager.get_contextual_for_session(session_id)
-            if contextual:
-                style_parts.append(
-                    self.style_selector.build_contextual_text(contextual)
-                )
-
-            # 3. 特定表征：全部注入，LLM 自行判断使用时机
-            specific = self.data_manager.get_specific_for_session(session_id)
-            if specific:
-                contents = [t["content"] for t in specific]
-                style_parts.append(
-                    self.style_selector.build_style_text("群内流行说法", contents)
-                )
-
-            if not style_parts:
+            if not self.smart_selector:
+                return original_system_prompt
+            self._busy = True
+            items, source = await self.smart_selector.select(session_id, message)
+            style_text = self.smart_selector.render(items)
+            if not style_text:
                 return original_system_prompt
 
-            style_text = "；".join(style_parts)
-            full_style_text = f"在回复时，请尽量采用以下风格特点：{style_text}"
+            full_style_text = f"在回复时，仅在合适时参考以下群聊信息：\n{style_text}"
 
             if not original_system_prompt.strip():
                 return full_style_text
 
             new_prompt = f"{original_system_prompt}\n\n{full_style_text}"
-            logger.debug(f"为会话 {session_id} 注入风格提示")
+            logger.debug(f"为会话 {session_id} 注入 {len(items)} 条群聊信息（{source}）")
             return new_prompt
 
         except Exception as e:
             logger.error(f"注入风格时发生错误: {e}")
             return original_system_prompt
+        finally:
+            self._busy = False
 
     def get_style_summary(self, session_id: str) -> dict[str, Any]:
         universal = self.data_manager.get_universal_for_session(session_id)
