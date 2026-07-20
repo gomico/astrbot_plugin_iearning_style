@@ -98,6 +98,7 @@ class DataManager:
                     "proficiency": min(100, old.get("proficiency", 0) + 5),
                     "confirmed_rounds": old.get("confirmed_rounds", 0) + 1,
                     "last_updated": current_time,
+                    "approved": old.get("approved", True),
                 })
             else:
                 new_traits.append({
@@ -105,6 +106,7 @@ class DataManager:
                     "proficiency": 10,
                     "confirmed_rounds": 1,
                     "last_updated": current_time,
+                    "approved": False,
                 })
 
         self.universal[session_id] = new_traits
@@ -160,6 +162,7 @@ class DataManager:
             "behavior": behavior,
             "created_at": current_time,
             "_in_buffer": True,
+            "approved": False,
         })
 
         # FIFO 容量检查
@@ -299,6 +302,7 @@ class DataManager:
             "trigger_count": 1,
             "first_seen": current_time,
             "last_seen": current_time,
+            "approved": False,
         })
         self._dirty_specific = True
         asyncio.create_task(self._schedule_save())

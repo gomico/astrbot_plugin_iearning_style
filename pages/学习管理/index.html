@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>学习管理</title>
+  <style>
+    :root{font:14px system-ui;color:#1f2937;background:#f6f7fb}body{max-width:1180px;margin:0 auto;padding:24px}h1{margin:0 0 6px}p{color:#6b7280}.toolbar,.form,.card{background:white;border:1px solid #e5e7eb;border-radius:12px;padding:14px;margin:14px 0}.toolbar{display:flex;gap:10px;flex-wrap:wrap}select,input,textarea,button{font:inherit;padding:8px;border:1px solid #d1d5db;border-radius:7px}input,textarea{min-width:180px}button{cursor:pointer;background:#fff}button.primary{background:#2563eb;color:#fff;border-color:#2563eb}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:12px}.card{margin:0}.card.pending{border-color:#f59e0b}.meta{color:#6b7280;font-size:12px}.content{white-space:pre-wrap;margin:10px 0;font-size:15px}.actions{display:flex;gap:8px;flex-wrap:wrap}.danger{color:#b91c1c}.hidden{display:none}.status{margin-left:auto;color:#6b7280}
+  </style>
+</head>
+<body>
+  <h1>学习管理</h1>
+  <p>审核通过的表达方式和黑话才会注入回复；旧数据默认视为已审核。</p>
+  <div class="toolbar">
+    <select id="session"><option value="">全部会话</option></select>
+    <select id="kind"><option value="">全部类型</option><option value="universal">表达方式</option><option value="contextual">情境表达</option><option value="specific">黑话</option></select>
+    <select id="approval"><option value="">全部状态</option><option value="pending">待审核</option><option value="approved">已通过</option></select>
+    <button class="primary" id="add">新增</button><span class="status" id="status"></span>
+  </div>
+  <div id="form" class="form hidden">
+    <h3>新增学习内容</h3>
+    <input id="new-session" placeholder="会话 ID" required>
+    <select id="new-kind"><option value="universal">表达方式</option><option value="contextual">情境表达</option><option value="specific">黑话</option></select>
+    <input id="new-content" placeholder="表达内容">
+    <input id="new-scene" class="hidden" placeholder="场景">
+    <input id="new-behavior" class="hidden" placeholder="行为">
+    <input id="new-trigger" class="hidden" placeholder="触发正则，例如：好耶">
+    <button class="primary" id="save-new">保存</button><button id="cancel-new">取消</button>
+  </div>
+  <div id="items" class="grid"></div>
+  <script>
+    const bridge=window.AstrBotPluginPage, state={items:[]};
+    const $=id=>document.getElementById(id);
+    const call=(method,path,body={})=>method==='GET'?bridge.apiGet('page/'+path,{}):bridge.apiPost('page/'+path,body);
+    const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    function text(item){return item.kind==='contextual'?`${item.scene} → ${item.behavior}`:item.content}
+    function render(){
+      const session=$('session').value,kind=$('kind').value,approval=$('approval').value;
+      const list=state.items.filter(x=>(!session||x.session_id===session)&&(!kind||x.kind===kind)&&(!approval||(approval==='approved'?x.approved:!x.approved)));
+      $('items').innerHTML=list.map(x=>`<article class="card ${x.approved?'':'pending'}"><div class="meta">${esc(x.kind==='specific'?'黑话':x.kind==='contextual'?'情境表达':'表达方式')} · ${esc(x.session_id)} · ${x.approved?'已通过':'待审核'}</div><div class="content">${esc(text(x))}</div>${x.kind==='specific'?`<div class="meta">触发：${esc(x.trigger_regex||'')} · 命中：${x.trigger_count||0}</div>`:''}<div class="actions"><button data-action="toggle" data-i="${x.index}" data-s="${esc(x.session_id)}" data-k="${x.kind}">${x.approved?'撤销审核':'审核通过'}</button><button data-action="edit" data-i="${x.index}" data-s="${esc(x.session_id)}" data-k="${x.kind}">编辑</button><button class="danger" data-action="delete" data-i="${x.index}" data-s="${esc(x.session_id)}" data-k="${x.kind}">删除</button></div></article>`).join('')||'<p>暂无内容。</p>';
+    }
+    async function load(){try{const r=await call('GET','learned');state.items=r.items||r.data?.items||[];const sessions=[...new Set(state.items.map(x=>x.session_id))].sort();$('session').innerHTML='<option value="">全部会话</option>'+sessions.map(x=>`<option>${esc(x)}</option>`).join('');render();$('status').textContent=`共 ${state.items.length} 条`;}catch(e){$('status').textContent='加载失败：'+e.message}}
+    async function change(x,body){await call('POST','learned/update',{session_id:x.session_id,kind:x.kind,index:x.index,...body});await load()}
+    $('items').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const x=state.items.find(x=>x.session_id===b.dataset.s&&x.kind===b.dataset.k&&x.index==b.dataset.i);if(!x)return;if(b.dataset.action==='toggle')return change(x,{approved:!x.approved});if(b.dataset.action==='delete'){if(confirm('确认删除？')){await call('POST','learned/delete',x);await load()}return}if(b.dataset.action==='edit'){const content=prompt('内容',x.content||'');if(content===null)return;const body=x.kind==='contextual'?{scene:prompt('场景',x.scene)||x.scene,behavior:prompt('行为',x.behavior)||x.behavior}:{content};if(x.kind==='specific')body.trigger_regex=prompt('触发正则',x.trigger_regex)||x.trigger_regex;await change(x,body)}};
+    ['session','kind','approval'].forEach(id=>$(id).onchange=render);
+    $('add').onclick=()=>{$('form').classList.remove('hidden');$('new-session').focus()};$('cancel-new').onclick=()=>$('form').classList.add('hidden');$('new-kind').onchange=()=>{const k=$('new-kind').value;['content','scene','behavior','trigger'].forEach(id=>$('new-'+id).classList.toggle('hidden',k==='contextual'?id==='content'||id==='trigger':k==='specific'?id==='scene'||id==='behavior':id!=='content'))};
+    $('save-new').onclick=async()=>{const k=$('new-kind').value,b={session_id:$('new-session').value,kind:k};if(k==='contextual'){b.scene=$('new-scene').value;b.behavior=$('new-behavior').value}else{b.content=$('new-content').value;if(k==='specific')b.trigger_regex=$('new-trigger').value}try{await call('POST','learned/add',b);$('form').classList.add('hidden');await load()}catch(e){alert(e.message)}};
+    load();
+  </script>
+</body>
+</html>

@@ -8,6 +8,7 @@ from .learning_style.data_manager import DataManager
 from .learning_style.learning_manager import LearningManager
 from .learning_style.scheduler import Scheduler
 from .learning_style.style_injector import StyleInjector
+from .page_api import LearningPageApi
 
 
 @register(
@@ -30,6 +31,8 @@ class IearningStylePlugin(Star):
         )
         self.style_injector = StyleInjector(self.data_manager, self.config)
         self.style_injector.set_context(context)
+        if hasattr(context, "register_web_api"):
+            LearningPageApi(self.data_manager).register_routes(context)
 
     async def initialize(self):
         self.scheduler.start()

@@ -32,6 +32,9 @@ class FakeContext:
     def get_using_provider(self):
         return FakeProvider()
 
+    def get_provider_by_id(self, _provider_id):
+        return FakeProvider()
+
 
 class SmartSelectorTest(unittest.TestCase):
     def test_exact_jargon_is_retrieved(self):
@@ -49,6 +52,26 @@ class SmartSelectorTest(unittest.TestCase):
         self.assertEqual(source, "rerank")
         self.assertLessEqual(len(items), 1)
         self.assertTrue(all(item["kind"] in {"style", "jargon"} for item in items))
+
+    def test_rerank_uses_configured_provider(self):
+        selector = SmartSelector(
+            FakeDataManager(),
+            FakeContext(),
+            {"max_injected_items": 1, "rerank_provider_id": "fast"},
+        )
+        items, source = asyncio.run(selector.select("chat", "好耶！"))
+        self.assertEqual(source, "rerank")
+        self.assertTrue(items)
+
+    def test_unapproved_items_are_not_retrieved(self):
+        data = FakeDataManager()
+        data.get_universal_for_session = lambda _session_id: [
+            {"content": "待审核表达", "approved": False}
+        ]
+        data.get_contextual_for_session = lambda _session_id: []
+        data.get_specific_for_session = lambda _session_id: []
+        selector = SmartSelector(data, FakeContext(), {})
+        self.assertEqual(selector.retrieve("chat", "待审核表达"), [])
 
     def test_render_has_hard_character_limit(self):
         selector = SmartSelector(

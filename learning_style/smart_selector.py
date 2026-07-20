@@ -19,11 +19,14 @@ class SmartSelector:
     def _items(self, session_id: str) -> list[dict[str, Any]]:
         items = []
         for item in self.data_manager.get_universal_for_session(session_id):
-            items.append({**item, "kind": "style", "level": "universal"})
+            if item.get("approved", True):
+                items.append({**item, "kind": "style", "level": "universal"})
         for item in self.data_manager.get_contextual_for_session(session_id):
-            items.append({**item, "kind": "style", "level": "contextual"})
+            if item.get("approved", True):
+                items.append({**item, "kind": "style", "level": "contextual"})
         for item in self.data_manager.get_specific_for_session(session_id):
-            items.append({**item, "kind": "jargon", "level": "specific"})
+            if item.get("approved", True):
+                items.append({**item, "kind": "jargon", "level": "specific"})
         return items
 
     @staticmethod
@@ -88,7 +91,14 @@ class SmartSelector:
     async def _rerank(
         self, message: str, candidates: list[dict[str, Any]], max_items: int
     ) -> list[str]:
-        provider = self.context.get_using_provider()
+        provider_id = self.config.get("rerank_provider_id", "")
+        provider = self.context.get_provider_by_id(provider_id) if provider_id else None
+        if provider is None:
+            if provider_id:
+                logger.warning(
+                    f"配置的精排提供商 ID '{provider_id}' 未找到，回退到默认对话模型。"
+                )
+            provider = self.context.get_using_provider()
         if provider is None:
             return []
 
