@@ -48,6 +48,13 @@
     "hint": "先召回少量候选，再由 LLM 选择最适合当前消息的表达和黑话。失败时自动回退。",
     "default": true
   },
+  "rerank_provider_id": {
+    "type": "string",
+    "description": "精排使用的 LLM 提供商",
+    "hint": "选择用于风格和黑话精排的 LLM。留空或找不到时使用系统当前默认对话模型。",
+    "_special": "select_provider",
+    "default": ""
+  },
   "retrieval_candidate_limit": {
     "type": "int",
     "description": "检索候选数量",
