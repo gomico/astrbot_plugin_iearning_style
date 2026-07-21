@@ -73,6 +73,15 @@ class SmartSelectorTest(unittest.TestCase):
         selector = SmartSelector(data, FakeContext(), {})
         self.assertEqual(selector.retrieve("chat", "待审核表达"), [])
 
+    def test_excluded_items_are_not_selected(self):
+        selector = SmartSelector(FakeDataManager(), FakeContext(), {})
+        excluded = {selector.item_key(selector._items("chat")[0])}
+        items, _ = asyncio.run(
+            selector.select("chat", "短句 好耶", excluded_keys=excluded)
+        )
+        self.assertTrue(items)
+        self.assertNotIn(excluded.pop(), {selector.item_key(item) for item in items})
+
     def test_render_has_hard_character_limit(self):
         selector = SmartSelector(
             FakeDataManager(), FakeContext(), {"max_injected_chars": 200}

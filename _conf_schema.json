@@ -67,6 +67,18 @@
     "hint": "表达方式和群聊黑话合计的最大注入条数。",
     "default": 5
   },
+  "style_injection_cooldown": {
+    "type": "int",
+    "description": "同一表达方式的注入冷却发言数",
+    "hint": "某条表达方式注入后，接下来多少次机器人回复不再注入它。默认值为 5。",
+    "default": 5
+  },
+  "enable_style_injection_cooldown": {
+    "type": "bool",
+    "description": "启用表达方式注入冷却",
+    "hint": "关闭后不限制同一表达方式的重复注入。默认开启。",
+    "default": true
+  },
   "max_injected_chars": {
     "type": "int",
     "description": "注入文本最大字符数",

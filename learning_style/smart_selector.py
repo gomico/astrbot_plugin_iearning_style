@@ -30,6 +30,13 @@ class SmartSelector:
         return items
 
     @staticmethod
+    def item_key(item: dict[str, Any]) -> str:
+        return "|".join(
+            str(item.get(key, ""))
+            for key in ("level", "content", "scene", "behavior", "trigger_regex")
+        )
+
+    @staticmethod
     def _text(item: dict[str, Any]) -> str:
         return " ".join(
             str(item.get(key, ""))
@@ -72,9 +79,16 @@ class SmartSelector:
         ]
 
     async def select(
-        self, session_id: str, message: str
+        self,
+        session_id: str,
+        message: str,
+        excluded_keys: set[str] | None = None,
     ) -> tuple[list[dict[str, Any]], str]:
         candidates = self.retrieve(session_id, message)
+        if excluded_keys:
+            candidates = [
+                item for item in candidates if self.item_key(item) not in excluded_keys
+            ]
         if not candidates:
             return [], "none"
 
