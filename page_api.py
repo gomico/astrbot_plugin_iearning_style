@@ -4,6 +4,7 @@ import re
 from copy import deepcopy
 from typing import Any
 
+from astrbot.api import logger
 from astrbot.api.web import error_response, json_response, request
 
 
@@ -141,6 +142,7 @@ class LearningPageApi:
     async def delete_items(self):
         body = await request.json(default={})
         locations = body.get("items", [])
+        logger.debug("学习管理批量删除请求: %s", locations)
         if not isinstance(locations, list) or not locations:
             return error_response("参数无效", status_code=400)
 
@@ -166,6 +168,7 @@ class LearningPageApi:
             self._mark_dirty(kind)
 
         await self.data_manager.force_save()
+        logger.debug("学习管理批量删除完成: %d 条", len(locations))
         return json_response({"success": True})
 
     async def add_item(self):
