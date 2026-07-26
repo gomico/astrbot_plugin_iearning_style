@@ -33,6 +33,12 @@ class LearningPageApi:
             "Delete learned style",
         )
         context.register_web_api(
+            f"{PAGE_API_PREFIX}/learned/delete-batch",
+            self.delete_items,
+            ["POST"],
+            "Delete learned styles",
+        )
+        context.register_web_api(
             f"{PAGE_API_PREFIX}/learned/add",
             self.add_item,
             ["POST"],
@@ -129,6 +135,36 @@ class LearningPageApi:
         if not items:
             store.pop(session_id, None)
         self._mark_dirty(kind)
+        await self.data_manager.force_save()
+        return json_response({"success": True})
+
+    async def delete_items(self):
+        body = await request.json(default={})
+        locations = body.get("items", [])
+        if not isinstance(locations, list) or not locations:
+            return error_response("参数无效", status_code=400)
+
+        grouped: dict[tuple[str, str], list[int]] = {}
+        for item in locations:
+            if not isinstance(item, dict):
+                return error_response("参数无效", status_code=400)
+            location = self._location(item)
+            if not location:
+                return error_response("参数无效", status_code=400)
+            session_id, kind, index = location
+            grouped.setdefault((session_id, kind), []).append(index)
+
+        for (session_id, kind), indexes in grouped.items():
+            store = self._store(self.data_manager, kind)
+            items = store.get(session_id, []) if store is not None else []
+            if len(set(indexes)) != len(indexes) or any(index >= len(items) for index in indexes):
+                return error_response("条目不存在", status_code=404)
+            for index in sorted(indexes, reverse=True):
+                items.pop(index)
+            if not items:
+                store.pop(session_id, None)
+            self._mark_dirty(kind)
+
         await self.data_manager.force_save()
         return json_response({"success": True})
 
